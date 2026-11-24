@@ -1,0 +1,42 @@
+NOTES 11/24/26
+
+Design Patterns
+ - program -> interfaces not to an implementation
+ - separate what changes from what does not
+ - encapsulate what varies behind an interface. Favor composition over inheritance
+ inheritance: derives one class from another (tightly coupled)
+ composition: defines a class as the sum of its parts (loosely coupled)
+ Three Types of Design Patterns
+ 1. Creational - used to create objects for a suitable class that serves as a solution for a problem (factory)
+ 2. Behavioral - describe interactions between objects and focus on how objects communicate with each other (observer)
+ 3. Structural - concerned with how classes and objects are composed to form larger structures (composition)
+
+ Geographic Information Systems (GIS)
+ - recreates real world spacial data as digitized data "layers" that can be analyzed
+ Uses
+ - satellite and remote sensing
+ - 3D modeling and photogrammetry
+ - statistical analysis and data visualization
+ - visual design and cartography
+ Software
+ ArcGIS - ESRI
+ - commercial software
+ - only runs on Windows
+ - full set of GIS functions and tools
+ - integration with ArcGIS Online
+ QGIS - Open Source
+ - free software
+ - runs on any operating system
+ - many available tools, but lacking some for specific funcions, such as network analysis
+ - basic tutorials by QGIS developers and users
+
+ AI
+ - 500 annotator
+ - Hallucination (innacuracies)
+ - Ecosystem
+
+ Robotics
+ - drone used in class
+ - vertical takeoff and landing
+ - stopping and turning
+
