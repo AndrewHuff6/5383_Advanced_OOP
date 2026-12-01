@@ -1,0 +1,20 @@
+Final Exam and Other Info Notes
+
+Final - 12/8/26 at 3:30pm
+ - open note and study guides allowed
+ - 
+
+Final Project info
+ - present over how it started and the process of building it
+ - tell about the project 
+ - submit a report and the code
+
+Other Notes
+Warriors of the net on youtube
+Linux Piping
+ - cat somefile.txt | grep "searchterm" | sort | uniq | ...
+ChatGPT 
+ - make sure you have the upper hand on the AI (don't use as a crutch)
+ - give them code snippets to build on, not full solutions
+
+Jaxon's presentation on Unity from study guide
