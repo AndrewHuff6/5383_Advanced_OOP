@@ -29,7 +29,7 @@ project/
   game_info.py        GameState: downs, field position, play resolution, scoring
   driver.py           Original console version of the game
   server.py           WebSocket server (port 8765)
-  test_client.py      Early test script for the server (see Notes)
+  client.py           Early test script for the server (see Notes)
   pygamestuff/
     main.py           Browser client (Pygame, built with Pygbag)
 ```
@@ -128,7 +128,7 @@ Server to client:
 ## Notes and known limitations
 
 - **Touchdown fix in `game_info.py`.** In the touchdown branch of `_process_result`, call `change_possession()` first and `reset_drive()` second, so the team receiving the ball starts on its own 25-yard line.
-- **`test_client.py`** was written before the start menu was added. The server now needs a `join` message before a play call, so the script needs one added to work again.
+- **`client.py`** was written before the start menu was added. The server now needs a `join` message before a play call, so the script needs one added to work again.
 - Sprites slide to the new formation after a play but do not act out the play itself.
 - There is no automatic reconnect. If the connection drops, refresh the page.
 - Human vs Human pairs the first two players who choose it. There are no room codes.
