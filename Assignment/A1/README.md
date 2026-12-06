@@ -1,4 +1,3 @@
-# Andrew Huff 
 # Andrew's Football Game
 
 A 2D American football simulation that runs in a web browser and can be played against the CPU or against another person over a network.
