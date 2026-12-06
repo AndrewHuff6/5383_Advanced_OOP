@@ -2,9 +2,9 @@
 
 A 2D American football simulation that runs in a web browser and can be played against the CPU or against another person over a network.
 
-**Course:** 5383 Advanced OOP, MSU Texas
-**Author:** Andrew Huff
-**Built with:** Python, Pygame (compiled to run in the browser by Pygbag), WebSockets and asyncio
+- **Course:** 5383 Advanced OOP, MSU Texas
+- **Author:** Andrew Huff
+- **Built with:** Python, Pygame (compiled to run in the browser by Pygbag), WebSockets and asyncio
 
 The game began as a console program (`driver.py`) and was extended into a networked browser game. The original game logic was kept and now runs on a server. The browser only draws the game and sends the player's choices.
 
