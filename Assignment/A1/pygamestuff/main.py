@@ -1,6 +1,7 @@
 # Pygame client - Week 5 (game mode menu, touchdown pop-up, game-over screen)
 import asyncio
 import json
+import math
 import sys
 import pygame
 
@@ -24,6 +25,7 @@ pygame.display.set_caption("Andrew's Football Game")
 clock = pygame.time.Clock()
 font = pygame.font.Font(None, 30)
 small_font = pygame.font.Font(None, 24)
+label_font = pygame.font.Font(None, 15)
 big_font = pygame.font.Font(None, 96)
 mid_font = pygame.font.Font(None, 48)
 
@@ -167,33 +169,247 @@ def draw_centered(text, x, y, color=WHITE):
     screen.blit(surface, surface.get_rect(center=(x, y)))
 
 
-# draws the empty field: end zones, grass, yard lines, and yard numbers
-def draw_field():
-    screen.fill(BACKDROP)
+# draws a five-pointed star centered on (x, y) onto a surface
+def draw_star(surface, color, x, y, radius):
+    points = []
+    for k in range(10):
+        angle = -math.pi / 2 + k * math.pi / 5
+        r = radius if k % 2 == 0 else radius * 0.42
+        points.append((x + r * math.cos(angle), y + r * math.sin(angle)))
+    pygame.draw.polygon(surface, color, points)
 
-    # end zones and playing field
-    pygame.draw.rect(screen, HOME_COLOR, (FIELD_LEFT, FIELD_TOP, END_ZONE_PX, FIELD_HEIGHT))
-    pygame.draw.rect(screen, AWAY_COLOR, (FIELD_LEFT + FIELD_WIDTH - END_ZONE_PX, FIELD_TOP,
-                                          END_ZONE_PX, FIELD_HEIGHT))
-    pygame.draw.rect(screen, GRASS, (yard_to_x(0), FIELD_TOP, int(100 * YARD_PX), FIELD_HEIGHT))
+
+# draws the end zone name ("HOME" or "AWAY") sideways, the way real end zones are painted.
+# rotation 90 reads from the bottom up, -90 from the top down
+def draw_endzone_name(surface, word, zone_x, rotation):
+    text = big_font.render(" ".join(word), True, (255, 255, 255))
+    text = pygame.transform.rotate(pygame.transform.smoothscale(
+        text, (int(text.get_width() * 0.55), int(text.get_height() * 0.55))), rotation)
+    text.set_alpha(215)
+    surface.blit(text, text.get_rect(center=(zone_x + END_ZONE_PX // 2, FIELD_TOP + FIELD_HEIGHT // 2)))
+
+
+# the midfield logo: a circle split blue and red (the two teams) with a white ring and a gold star
+def draw_midfield_logo(surface):
+    center = (yard_to_x(50), FIELD_TOP + FIELD_HEIGHT // 2)
+    radius = 44
+    pygame.draw.circle(surface, HOME_COLOR, center, radius)
+    surface.set_clip(pygame.Rect(center[0], FIELD_TOP, radius + 5, FIELD_HEIGHT))   # right half only
+    pygame.draw.circle(surface, AWAY_COLOR, center, radius)
+    surface.set_clip(None)
+    pygame.draw.circle(surface, WHITE, center, radius, 4)
+    pygame.draw.circle(surface, WHITE, center, radius - 11, 2)
+    draw_star(surface, GOLD, center[0], center[1], radius - 14)
+
+
+# builds the whole empty field once: end zones, striped grass, yard lines, hash marks,
+# yard numbers, end zone names and the midfield logo. it is drawn once and reused every frame.
+def build_field_surface():
+    field = pygame.Surface((WIDTH, HEIGHT))
+    field.fill(BACKDROP)
+
+    # end zones
+    pygame.draw.rect(field, HOME_COLOR, (FIELD_LEFT, FIELD_TOP, END_ZONE_PX, FIELD_HEIGHT))
+    pygame.draw.rect(field, AWAY_COLOR, (FIELD_LEFT + FIELD_WIDTH - END_ZONE_PX, FIELD_TOP,
+                                         END_ZONE_PX, FIELD_HEIGHT))
+
+    # grass cut in alternating 10 yard stripes
+    for k in range(10):
+        shade = GRASS if k % 2 == 0 else (28, 124, 28)
+        pygame.draw.rect(field, shade, (yard_to_x(k * 10), FIELD_TOP, int(10 * YARD_PX), FIELD_HEIGHT))
 
     # a line every 5 yards, thicker every 10
     for yard in range(0, 101, 5):
         thickness = 3 if yard % 10 == 0 else 1
         x = yard_to_x(yard)
-        pygame.draw.line(screen, WHITE, (x, FIELD_TOP), (x, FIELD_TOP + FIELD_HEIGHT), thickness)
+        pygame.draw.line(field, WHITE, (x, FIELD_TOP), (x, FIELD_TOP + FIELD_HEIGHT), thickness)
 
-    # yard numbers (10, 20, 30, 40, 50, 40, 30, 20, 10)
+    # hash marks every yard: two rows near the middle and small ticks along both sidelines
+    for yard in range(1, 100):
+        if yard % 5 == 0:
+            continue
+        x = yard_to_x(yard)
+        for y in (FIELD_TOP + int(FIELD_HEIGHT * 0.38), FIELD_TOP + int(FIELD_HEIGHT * 0.62)):
+            pygame.draw.line(field, WHITE, (x, y - 4), (x, y + 4), 1)
+        pygame.draw.line(field, WHITE, (x, FIELD_TOP), (x, FIELD_TOP + 7), 1)
+        pygame.draw.line(field, WHITE, (x, FIELD_TOP + FIELD_HEIGHT - 7), (x, FIELD_TOP + FIELD_HEIGHT), 1)
+
+    # yard numbers (10, 20, 30, 40, 50, 40, 30, 20, 10) along both sides, the bottom ones upside down
     for yard in range(10, 100, 10):
         label = small_font.render(str(min(yard, 100 - yard)), True, WHITE)
-        screen.blit(label, label.get_rect(center=(yard_to_x(yard), FIELD_TOP + FIELD_HEIGHT - 20)))
+        x = yard_to_x(yard)
+        field.blit(label, label.get_rect(center=(x, FIELD_TOP + FIELD_HEIGHT - 30)))
+        field.blit(pygame.transform.rotate(label, 180), label.get_rect(center=(x, FIELD_TOP + 30)))
+
+    draw_endzone_name(field, "HOME", FIELD_LEFT, 90)
+    draw_endzone_name(field, "AWAY", FIELD_LEFT + FIELD_WIDTH - END_ZONE_PX, -90)
+    draw_midfield_logo(field)
 
     # outline around the whole field
-    pygame.draw.rect(screen, WHITE, (FIELD_LEFT, FIELD_TOP, FIELD_WIDTH, FIELD_HEIGHT), 3)
+    pygame.draw.rect(field, WHITE, (FIELD_LEFT, FIELD_TOP, FIELD_WIDTH, FIELD_HEIGHT), 3)
+    return field
 
 
-# draws the ball marker, the first down line, and the text using the data from the server
-def draw_state(state):
+field_surface = None   # built the first time the field is drawn
+
+
+def draw_field():
+    global field_surface
+    if field_surface is None:
+        field_surface = build_field_surface()
+    screen.blit(field_surface, (0, 0))
+
+
+# ---------------------------------------------------------------------------
+# Player sprites. They are drawn with code (no image files), and every sprite
+# comes from make_player_image(), so PNG files could be swapped in later.
+# ---------------------------------------------------------------------------
+SPRITE_W = 30
+SPRITE_H = 40
+SPRITE_SCALE = 1.5   # the player is drawn at 30 x 40 and enlarged so it is easy to see
+
+
+# draws one player (legs, jersey with a position label, helmet) onto a small transparent surface.
+# facing is 1 for a player looking right and -1 for a player looking left
+def make_player_image(label, color, facing):
+    image = pygame.Surface((SPRITE_W, SPRITE_H), pygame.SRCALPHA)
+    helmet = tuple(max(0, value - 45) for value in color)
+
+    pygame.draw.rect(image, WHITE, (8, 28, 5, 11))      # legs
+    pygame.draw.rect(image, WHITE, (17, 28, 5, 11))
+    pygame.draw.rect(image, color, (5, 14, 20, 16), border_radius=5)       # jersey
+    pygame.draw.rect(image, WHITE, (5, 14, 20, 16), 2, border_radius=5)
+
+    center_x = 15 + facing * 2                           # the helmet leans the way the player faces
+    pygame.draw.circle(image, helmet, (center_x, 9), 8)
+    pygame.draw.circle(image, WHITE, (center_x, 9), 8, 2)
+    pygame.draw.line(image, WHITE, (center_x + facing * 3, 11), (center_x + facing * 8, 11), 2)  # face mask
+
+    text = label_font.render(label, True, WHITE)
+    image.blit(text, text.get_rect(center=(15, 22)))
+    return pygame.transform.scale(image, (int(SPRITE_W * SPRITE_SCALE), int(SPRITE_H * SPRITE_SCALE)))
+
+
+# Base class for every player on the field. Each position below is a subclass that only
+# fills in its label, which side of the ball it plays on, and where it lines up.
+class PlayerSprite(pygame.sprite.Sprite):
+    label = "?"
+    side = "offense"    # "offense" lines up behind the ball, "defense" in front of it
+    distance = 0.0      # yards from the ball along the field
+    lane = 0.0          # across the field: -1 is the top sideline, +1 the bottom sideline
+    speed = 7.0         # how quickly it slides to its spot (bigger is faster)
+
+    def __init__(self, team, color):
+        super().__init__()
+        self.team = team                                   # "home" or "away"
+        self.images = {1: make_player_image(self.label, color, 1),
+                       -1: make_player_image(self.label, color, -1)}
+        self.facing = 1
+        self.image = self.images[1]
+        self.rect = self.image.get_rect()
+        self.x = self.y = 0.0               # where the sprite is drawn
+        self.target_x = self.target_y = 0.0  # where it is heading
+        self.visible = False
+        self.moving = False
+
+    # works out the spot for the current ball position. direction is 1 when the offense drives right
+    def set_target(self, ball_yards, direction):
+        along = -direction * self.distance if self.side == "offense" else direction * self.distance
+        self.target_x = yard_to_x(ball_yards + along)
+        self.target_y = FIELD_TOP + FIELD_HEIGHT / 2 + self.lane * (FIELD_HEIGHT / 2 - 30)
+        self.facing = direction if self.side == "offense" else -direction
+        self.image = self.images[self.facing]
+
+    def snap(self):
+        self.x, self.y = self.target_x, self.target_y
+
+    # slides a little closer to the target spot each frame
+    def update(self, dt):
+        step = min(1.0, self.speed * dt)
+        self.x += (self.target_x - self.x) * step
+        self.y += (self.target_y - self.y) * step
+        self.moving = abs(self.target_x - self.x) > 1 or abs(self.target_y - self.y) > 1
+
+
+class QuarterBackSprite(PlayerSprite):
+    label, side, distance, lane, speed = "QB", "offense", 4.0, 0.0, 6.0
+
+class RunningBackSprite(PlayerSprite):
+    label, side, distance, lane, speed = "RB", "offense", 7.0, 0.3, 7.0
+
+class WideReceiverSprite(PlayerSprite):
+    label, side, distance, lane, speed = "WR", "offense", 0.5, -0.7, 9.0
+
+class DefLineSprite(PlayerSprite):
+    label, side, distance, lane, speed = "DL", "defense", 3.5, 0.0, 5.0
+
+class LineBackerSprite(PlayerSprite):
+    label, side, distance, lane, speed = "LB", "defense", 7.0, -0.25, 6.0
+
+class CornerBackSprite(PlayerSprite):
+    label, side, distance, lane, speed = "CB", "defense", 5.0, -0.7, 8.0
+
+
+# Owns every sprite and the ball. The server sends a new game state, set_state() decides where
+# everyone should stand, and update()/draw() slide them there and paint them each frame.
+class FieldAnimation:
+    BALL_SPEED = 7.0
+
+    def __init__(self):
+        self.players = {}
+        for team, color in (("home", HOME_COLOR), ("away", AWAY_COLOR)):
+            self.players[team] = [QuarterBackSprite(team, color), RunningBackSprite(team, color),
+                                  WideReceiverSprite(team, color), DefLineSprite(team, color),
+                                  LineBackerSprite(team, color), CornerBackSprite(team, color)]
+        self.ball_yards = 25.0
+        self.target_yards = 25.0
+        self.possession = None
+        self.clock = 0.0
+
+    def all_players(self):
+        return self.players["home"] + self.players["away"]
+
+    # a new state arrived: the team with the ball lines up on offense, the other on defense
+    def set_state(self, state):
+        yards = ball_yard(state)
+        direction = 1 if state["possession"] == "home" else -1
+        snap = self.possession != state["possession"]    # a change of possession jumps, it doesn't slide
+        self.possession = state["possession"]
+        self.target_yards = yards
+
+        for team, team_players in self.players.items():
+            for player in team_players:
+                on_offense = team == state["possession"]
+                player.visible = (player.side == "offense") == on_offense
+                player.set_target(yards, direction)
+                if snap:
+                    player.snap()
+        if snap:
+            self.ball_yards = yards
+
+    def update(self, dt):
+        self.clock += dt
+        self.ball_yards += (self.target_yards - self.ball_yards) * min(1.0, self.BALL_SPEED * dt)
+        for player in self.all_players():
+            if player.visible:
+                player.update(dt)
+
+    def draw(self):
+        mid_y = FIELD_TOP + FIELD_HEIGHT // 2
+        # draw from the top of the field down so players lower on the screen are in front
+        for player in sorted((p for p in self.all_players() if p.visible), key=lambda p: p.y):
+            bob = math.sin(self.clock * 25) * 2 if player.moving else 0   # a little run bounce
+            pygame.draw.ellipse(screen, (15, 80, 15), (player.x - 17, player.y + 24, 34, 11))  # shadow
+            player.rect.center = (int(player.x), int(player.y + bob))
+            screen.blit(player.image, player.rect)
+
+        ball_x = yard_to_x(self.ball_yards)
+        pygame.draw.ellipse(screen, BALL_COLOR, (ball_x - 13, mid_y - 8, 26, 16))
+        pygame.draw.ellipse(screen, WHITE, (ball_x - 13, mid_y - 8, 26, 16), 2)
+
+
+# draws the first down line, the players and ball, and the scoreboard
+def draw_state(state, anim=None):
     yard = ball_yard(state)
     mid_y = FIELD_TOP + FIELD_HEIGHT // 2
 
@@ -203,10 +419,12 @@ def draw_state(state):
     x_first = yard_to_x(first_down_yard)
     pygame.draw.line(screen, FIRST_DOWN_COLOR, (x_first, FIELD_TOP), (x_first, FIELD_TOP + FIELD_HEIGHT), 3)
 
-    # the ball
-    ball_x = yard_to_x(yard)
-    pygame.draw.ellipse(screen, BALL_COLOR, (ball_x - 13, mid_y - 8, 26, 16))
-    pygame.draw.ellipse(screen, WHITE, (ball_x - 13, mid_y - 8, 26, 16), 2)
+    if anim is not None:
+        anim.draw()
+    else:
+        ball_x = yard_to_x(yard)
+        pygame.draw.ellipse(screen, BALL_COLOR, (ball_x - 13, mid_y - 8, 26, 16))
+        pygame.draw.ellipse(screen, WHITE, (ball_x - 13, mid_y - 8, 26, 16), 2)
     draw_hud(state)
 
 
@@ -370,7 +588,7 @@ def draw_menu(status):
 
 # draws one full frame. view holds what this client knows about its own game:
 # mode_chosen, mode ("cpu" or "pvp"), role ("home" or "away"), opponent_left
-def draw_screen(status, state, view, waiting=False, error="", popup=None, connection=None):
+def draw_screen(status, state, view, waiting=False, error="", popup=None, connection=None, anim=None):
     if not view["mode_chosen"]:
         draw_menu(status)
         draw_connection_message(connection)
@@ -386,7 +604,7 @@ def draw_screen(status, state, view, waiting=False, error="", popup=None, connec
         else:
             draw_centered_font("Starting the game...", mid_font, WIDTH // 2, 250)
     else:
-        draw_state(state)
+        draw_state(state, anim)
         # which team this player controls
         if view["role"] is not None:
             team = state["teams"][view["role"]]
@@ -418,6 +636,8 @@ async def main():
             startup_error = str(e)
 
     state = None        # the newest game state received from the server
+    anim = FieldAnimation()   # the player sprites and the ball
+    dt = 1 / 60               # seconds since the last frame
     view = {"mode_chosen": False, "mode": None, "role": None, "opponent_left": False}
     ever_connected = False   # becomes True the first time the connection opens
     connected_at = 0         # when it opened (in milliseconds)
@@ -448,6 +668,7 @@ async def main():
                 continue
             if message.get("type") == "state":
                 state = message
+                anim.set_state(state)     # tell the sprites where to move
                 waiting = False
                 # a touchdown event is queued so every one gets its own pop-up
                 if message.get("event") and message["event"].get("type") == "touchdown":
@@ -513,9 +734,10 @@ async def main():
         finished = state is not None and state.get("game_over")
         connection = connection_message(status, ever_connected,
                                         pygame.time.get_ticks() - connected_at, finished)
-        draw_screen(status, state, view, waiting, error, popup, connection)
+        anim.update(dt)
+        draw_screen(status, state, view, waiting, error, popup, connection, anim)
 
-        clock.tick(60)
+        dt = clock.tick(60) / 1000
         await asyncio.sleep(0)  # required for the browser build
     # quit the game if no longer running
     pygame.quit()

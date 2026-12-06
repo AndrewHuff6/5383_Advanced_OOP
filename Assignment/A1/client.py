@@ -1,3 +1,4 @@
+# client.py
 # Checks server.py without Pygbag or a browser.
 # Run server.py in one terminal, then run this in another.
 # It sends play calls the way the browser will and prints every state the server sends back.
@@ -5,7 +6,6 @@
 import asyncio
 import json
 import websockets
-
 
 # prints one state on a single line
 def show(state):
